@@ -1,6 +1,7 @@
 #include "perf_monitor.h"
 #include <Windows.h>
 #include <d3d11.h>
+#include <algorithm>
 #include <timeapi.h>
 #pragma comment (lib, "winmm.lib")  // for timeBeginPeriod
 
@@ -14,7 +15,7 @@ static LARGE_INTEGER g_LastFrameStart{};
 static bool g_FirstFrame{ true };
 
 // ---- Ring buffer for FPS calculation ----
-static constexpr int FRAME_HISTORY = 120; // remember last 120 frames
+static constexpr int FRAME_HISTORY = 600; // remember last 600 frames (10 secs at 60FPS)
 static double g_FrameTimes[FRAME_HISTORY]{};
 static int g_Index = 0; //where to write next frame time
 static int g_Count = 0; //how many frames have been recorded so far
@@ -82,6 +83,17 @@ void PerfMonitor_BeginFrame()
 		double avg_ms = g_Sum / g_Count;   // average the TIMES...
 		g_Stats.frame_ms = avg_ms;
 		g_Stats.fps_avg = 1000.0 / avg_ms; // ...THEN convert to FPS
+
+		//1% low FPS calculation. Sort the array and take the average of the lowest 1% of frames
+		double sorted[FRAME_HISTORY];
+		std::copy(g_FrameTimes, g_FrameTimes + g_Count, sorted);
+		//sort fastest ->slowest (smallest ms to largest ms) 
+		std::sort(sorted, sorted + g_Count);
+
+		int p99_index = (int)(0.99 * (g_Count - 1)); // 0.99 * (count-1) = index of 99% of frames
+
+		g_Stats.fps_1pct_low = 1000.0 / sorted[p99_index]; 
+		g_Stats.frame_ms_max = sorted[g_Count - 1]; // last element is the largest frame time
 	}
 }
 

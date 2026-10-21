@@ -1,8 +1,6 @@
 #ifndef PERF_MONITOR_H
 #define PERF_MONITOR_H
 
-
-#include "direct3d.h"
 #include <d3d11.h>
 
 struct ID3D11Device;         // forward declarations: "these types exist,
@@ -12,6 +10,8 @@ struct ID3D11DeviceContext;
 struct PerfStats {
     double fps_avg;        // average FPS over the window
     double frame_ms;       // average frame time
+    double fps_1pct_low; // 1% low FPS - look for stutters 
+    double frame_ms_max; // the single worst frame in the window 
 };
 
 

@@ -45,6 +45,7 @@ void Application_Finalize()
 }
 void Application_Update(float delta_time)
 {
+	//if (rand() % 120 == 0) Sleep(500); keeping this so i can makes sure code is still functioning as expected 
 	// ゲームの更新処理（入力、移動など）をここに記述します
 	g_AccumulatedTime += delta_time;
 	g_Angle += delta_time; 

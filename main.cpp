@@ -157,6 +157,8 @@ int APIENTRY WinMain(_In_ HINSTANCE hInstance, _In_opt_ HINSTANCE /*hPrevInstanc
 					<< "FPS: " << stats.fps_avg
 					<< "  (" << stats.frame_ms << " ms)";
 				ss << "  Cap: " << (cap == 0 ? "VSync" : std::to_string(cap));
+				ss << "\n1% Low: " << stats.fps_1pct_low
+					<< " Worst: " << stats.frame_ms_max << " ms";
 				debug_text.SetText(ss.str().c_str());
 				debug_text.Draw();
 #endif

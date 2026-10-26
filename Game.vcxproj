@@ -170,7 +170,6 @@
     <ClCompile Include="grid.cpp" />
     <ClCompile Include="main.cpp" />
     <ClCompile Include="perf_monitor.cpp" />
-    <ClCompile Include="shader.cpp" />
     <ClCompile Include="shader3D.cpp" />
     <ClCompile Include="system_timer.cpp" />
     <ClCompile Include="WICTextureLoader11.cpp" />
@@ -184,7 +183,6 @@
     <ClInclude Include="direct3d.h" />
     <ClInclude Include="grid.h" />
     <ClInclude Include="perf_monitor.h" />
-    <ClInclude Include="shader.h" />
     <ClInclude Include="shader3D.h" />
     <ClInclude Include="system_timer.h" />
     <ClInclude Include="WICTextureLoader11.h" />

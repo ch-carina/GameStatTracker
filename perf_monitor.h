@@ -1,8 +1,9 @@
-/*-----------------------------------------------------------------
+/*-------------------------------------------------------------------------
    HEADER COMMENT
    
    Performance Monitor [perf_monitor.h]
    FPS / 1% low / CPU time & usage / GPU time & load, plus a frame limiter.
+   Memory Information added
    Requirements: Windows, Direct3D 11. No other dependencies.
 
    INSTALL
@@ -26,7 +27,7 @@
    KEYS   F1 = cycle frame cap (off / 60 / 30)    F2 = show / hide
                                                  Author: Carina Chao
                                                     Date: 2026/10/26
- -------------------------------------------------------------------*/
+ --------------------------------------------------------------------------*/
 #ifndef PERF_MONITOR_H
 #define PERF_MONITOR_H
 
@@ -48,6 +49,11 @@ struct PerfStats {
 
     double gpu_ms; //GPU time spent on the frame 
     double gpu_load_pct; //gpu_ms/frame_ms 
+
+    double ram_working_mb; //physical ram being used 
+    double ram_private_mb; // memory committed by this process 
+    double vram_used_mb; //video memory in use 
+    double vram_budget_mb; // how much video memory the OS will allow to be used 
 };
 
 void PerfMonitor_SetVisible(bool visible);
@@ -66,4 +72,8 @@ int PerfMonitor_GetTargetFPS(); // Get the target FPS for the performance monito
 void PerfMonitor_WaitForNextFrame(); // Wait for the next frame to maintain the target FPS
 
 std::string PerfMonitor_GetText();
+
+void PerfMonitor_StartRecording();
+void PerfMonitor_EndRecording();
+bool PerfMonitor_IsRecording();
 #endif // PERF_MONITOR_H

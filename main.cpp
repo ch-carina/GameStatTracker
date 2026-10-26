@@ -29,7 +29,7 @@ int APIENTRY WinMain(_In_ HINSTANCE hInstance, _In_opt_ HINSTANCE /*hPrevInstanc
 	(void)CoInitializeEx(nullptr, COINIT_MULTITHREADED);
 	SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
 
-	//Window Class�̓o�^
+	//Window Class
 	WNDCLASSEX wcex{};
 
 	wcex.cbSize = sizeof(WNDCLASSEX);
@@ -63,7 +63,7 @@ int APIENTRY WinMain(_In_ HINSTANCE hInstance, _In_opt_ HINSTANCE /*hPrevInstanc
 	const int window_x = std::max((desktop_width - window_width) / 2, 0);
 	const int window_y = std::max((desktop_height - window_height) / 2, 0);
 
-	//Main Window�̍쐬
+	//Main Window
 
 	HWND hWnd = CreateWindow(
 		WINDOW_CLASS,

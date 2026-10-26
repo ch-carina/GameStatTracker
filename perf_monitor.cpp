@@ -29,12 +29,51 @@ static PerfStats g_Stats{};
 static int g_TargetFPS = 0; // start with 0. can change this 
 static LONGLONG g_NextFrameTime = 0; // time when next frame should start
 
+//---- CPU Frame Time Variables ---- 
+static LONGLONG g_CpuStart = 0; // time when CPU work started
+static double g_CpuSumMs = 0.0; // total cpu_ms during current display window 
+static int g_CpuSample = 0; // how many frames were added together 
+
+//---- CPU usage % ----
+static int g_NumCores = 1; 
+static ULONGLONG g_LastProcTime = 0; //ULONGLONG is unsigned long long 
+static LONGLONG g_LastUsageTicks = 0; //QPC ticks at the last sample 
+static double g_UsageTimer = 0.0; // ms since the last sample 
+
+//FILETIME is 64-bit number split into 2 32 bit halves. Put together 
+
+static ULONGLONG FileTimeToU64(const FILETIME& ft)
+{
+	ULARGE_INTEGER u; 
+	u.LowPart = ft.dwLowDateTime;
+	u.HighPart = ft.dwHighDateTime;
+	return u.QuadPart;
+}
+
+//Total CPU time used by process so far 
+static ULONGLONG GetProcessCpuTime()
+{
+	FILETIME creation, exit, kernel, user; 
+	GetProcessTimes(GetCurrentProcess(), &creation, &exit, &kernel, &user);
+	return FileTimeToU64(kernel) + FileTimeToU64(user);
+}
+
 void PerfMonitor_Initialize(ID3D11Device* device, ID3D11DeviceContext* context)
 {
 	g_pDevice = device;
 	g_pContext = context;
 
 	QueryPerformanceFrequency(&g_Frequency); //how many tics per second precision clock runs at 
+	SYSTEM_INFO info; 
+	GetSystemInfo(&info);
+	g_NumCores = (int)info.dwNumberOfProcessors;
+
+	//Take the first sample so the first comparison has a starting point 
+	g_LastUsageTicks = GetProcessCpuTime();
+	LARGE_INTEGER t; 
+	QueryPerformanceCounter(&t);
+	g_LastUsageTicks = t.QuadPart; 
+	
 	g_FirstFrame = true;
 
 	timeBeginPeriod(1); // set timer resolution to 1 ms. 
@@ -50,6 +89,7 @@ void PerfMonitor_BeginFrame()
 	//Read clock right now 
 	LARGE_INTEGER now; 
 	QueryPerformanceCounter(&now);
+	g_CpuStart = now.QuadPart;
 
 	//First frame. currently no previous frame to compare to. Just store the time and return
 	if (g_FirstFrame)
@@ -94,11 +134,45 @@ void PerfMonitor_BeginFrame()
 
 		g_Stats.fps_1pct_low = 1000.0 / sorted[p99_index]; 
 		g_Stats.frame_ms_max = sorted[g_Count - 1]; // last element is the largest frame time
+
+		if (g_CpuSample > 0) 
+		{
+			g_Stats.cpu_ms = g_CpuSumMs / g_CpuSample;
+			g_CpuSumMs = 0.0; // start a fresh window 
+			g_CpuSample = 0; 
+		}
+	}
+
+	//CPU Usage % sampled every 500 ms 
+	g_UsageTimer += dt_ms; 
+	if (g_UsageTimer >= 500.0)
+	{
+		g_UsageTimer = 0.0; 
+
+		ULONGLONG proc_now = GetProcessCpuTime(); 
+		double proc_s = (double)(proc_now - g_LastProcTime) / 10000000.0; //100 ns -> secs 
+		double wall_s = (double)(now.QuadPart - g_LastUsageTicks) / (double)g_Frequency.QuadPart; 
+
+		if (wall_s > 0.0)
+		{
+			g_Stats.cpu_core_pct = proc_s / wall_s * 100.0; 
+			g_Stats.cpu_usage_pct = proc_s / (wall_s * g_NumCores) * 100.0; 
+		}
+
+		g_LastProcTime = proc_now; 
+		g_LastUsageTicks = now.QuadPart; 
+
 	}
 }
 
 void PerfMonitor_EndCpuWork()
 {
+	LARGE_INTEGER now;
+	QueryPerformanceCounter(&now);
+	double cpu_ms = (double)(now.QuadPart - g_CpuStart) * 1000.0 
+		/ (double)g_Frequency.QuadPart;
+	g_CpuSumMs += cpu_ms; 
+	g_CpuSample++; 
 }
 
 const PerfStats& PerfMonitor_GetStats()

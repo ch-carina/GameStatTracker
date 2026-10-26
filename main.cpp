@@ -156,13 +156,14 @@ int APIENTRY WinMain(_In_ HINSTANCE hInstance, _In_opt_ HINSTANCE /*hPrevInstanc
 				ss << std::fixed << std::setprecision(1)
 					<< "FPS: " << stats.fps_avg
 					<< "  (" << stats.frame_ms << " ms)";
-				ss << "  Cap: " << (cap == 0 ? "VSync" : std::to_string(cap));
+				ss << "\nCap: " << (cap == 0 ? "VSync" : std::to_string(cap));
 				ss << "\n1% Low: " << stats.fps_1pct_low
 					<< " Worst: " << stats.frame_ms_max << " ms";
+				ss << "\nCPU: " << stats.cpu_ms << "ms " << " Usage: " << stats.cpu_usage_pct << "% (core " << stats.cpu_core_pct << "%)";
 				debug_text.SetText(ss.str().c_str());
 				debug_text.Draw();
 #endif
-
+				PerfMonitor_EndCpuWork();
 				Direct3D_Present();
 				PerfMonitor_WaitForNextFrame();
 			}

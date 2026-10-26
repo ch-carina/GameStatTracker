@@ -12,6 +12,10 @@ struct PerfStats {
     double frame_ms;       // average frame time
     double fps_1pct_low; // 1% low FPS - look for stutters 
     double frame_ms_max; // the single worst frame in the window 
+   
+    double cpu_ms; //time spent in Update + Draw (before Present) 
+    double cpu_usage_pct; // % of the whole machine 
+    double cpu_core_pct; //% of one core 
 };
 
 

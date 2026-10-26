@@ -58,10 +58,104 @@ static ULONGLONG GetProcessCpuTime()
 	return FileTimeToU64(kernel) + FileTimeToU64(user);
 }
 
+//---- GPU timing ----
+static constexpr int GPU_QUERY_FRAMES = 4; //how many frames can be "in flight" 
+
+struct GpuQuerySet
+{
+	ID3D11Query* disjoint = nullptr;
+	ID3D11Query* start = nullptr; 
+	ID3D11Query* end = nullptr;
+	bool issued = false; //sent to GPU, results are not read yet
+};
+
+static GpuQuerySet g_GpuQueries[GPU_QUERY_FRAMES];
+static int g_GpuWriteIndex = 0; //slot used this frame
+static bool g_GpuEnabled = false; //false if queries couldnt be created 
+static double g_GpuSumMs = 0.0f; //same averaging idea as CPU 
+static int g_GpuSamples = 0; 
+
+static bool CreateGpuQueries()
+{
+	D3D11_QUERY_DESC desc{};
+	
+	for (int i = 0; i < GPU_QUERY_FRAMES;i++)
+	{
+		desc.Query = D3D11_QUERY_TIMESTAMP_DISJOINT;
+		if (FAILED(g_pDevice->CreateQuery(&desc, &g_GpuQueries[i].disjoint))) return false; 
+
+		desc.Query = D3D11_QUERY_TIMESTAMP; 
+		if (FAILED(g_pDevice->CreateQuery(&desc, &g_GpuQueries[i].start))) return false;
+		if (FAILED(g_pDevice->CreateQuery(&desc, &g_GpuQueries[i].end))) return false;
+	}
+	return true; 
+}
+
+static void ReleaseQuery(ID3D11Query*& q) //& to be able to set caller's pointer to nullptr 
+{
+	if (q)
+	{
+		q->Release();
+		q = nullptr;
+	}
+}
+
+static void GpuBegin()
+{
+	if (!g_GpuEnabled) return; 
+
+	GpuQuerySet& q = g_GpuQueries[g_GpuWriteIndex];
+	g_pContext->Begin(q.disjoint); //wraps the whole frame 
+	g_pContext->End(q.start); // timestamps only use End(), never Begin()
+}
+
+//Read back an old query set. Never waits. Will skip if not ready 
+static void GpuCollect(GpuQuerySet& q)
+{
+	if (!q.issued) return; //first few frames. nothing is sent yet 
+
+	D3D11_QUERY_DATA_TIMESTAMP_DISJOINT dj; 
+	if (g_pContext->GetData(q.disjoint, &dj, sizeof(dj), D3D11_ASYNC_GETDATA_DONOTFLUSH) != S_OK)
+	{
+		return; //S_False = GPU hasn't finished that frame yet 
+	}
+
+	UINT64 t_start, t_end;
+	if (g_pContext->GetData(q.start, &t_start, sizeof(t_start), D3D11_ASYNC_GETDATA_DONOTFLUSH) != S_OK) return; 
+	if (g_pContext->GetData(q.end, &t_end, sizeof(t_end), D3D11_ASYNC_GETDATA_DONOTFLUSH) != S_OK) return;
+
+	q.issued = false; 
+
+	if (dj.Disjoint) return; //GPU clock changed mid-frame, so this is sample is garbage 
+
+	double gpu_ms = (double)(t_end - t_start) * 1000.0 / (double)dj.Frequency;
+	g_GpuSumMs += gpu_ms;
+	g_GpuSamples++;
+}
+
+//Called at the end of the frame 
+static void GpuEnd()
+{
+	if (!g_GpuEnabled) return; 
+
+	GpuQuerySet& q = g_GpuQueries[g_GpuWriteIndex];
+	g_pContext->End(q.end); 
+	g_pContext->End(q.disjoint); 
+
+	q.issued = true; 
+
+	//move to next slot. Read its result before it gets reused 
+	g_GpuWriteIndex = (g_GpuWriteIndex + 1) % GPU_QUERY_FRAMES;
+	GpuCollect(g_GpuQueries[g_GpuWriteIndex]);
+}
+
 void PerfMonitor_Initialize(ID3D11Device* device, ID3D11DeviceContext* context)
 {
 	g_pDevice = device;
 	g_pContext = context;
+
+	//If anything fails, GPU stat will stay at 0. Rest of program should still work 
+	g_GpuEnabled = (g_pDevice && g_pContext && CreateGpuQueries());
 
 	QueryPerformanceFrequency(&g_Frequency); //how many tics per second precision clock runs at 
 	SYSTEM_INFO info; 
@@ -69,7 +163,7 @@ void PerfMonitor_Initialize(ID3D11Device* device, ID3D11DeviceContext* context)
 	g_NumCores = (int)info.dwNumberOfProcessors;
 
 	//Take the first sample so the first comparison has a starting point 
-	g_LastUsageTicks = GetProcessCpuTime();
+	g_LastProcTime = GetProcessCpuTime();
 	LARGE_INTEGER t; 
 	QueryPerformanceCounter(&t);
 	g_LastUsageTicks = t.QuadPart; 
@@ -82,6 +176,12 @@ void PerfMonitor_Initialize(ID3D11Device* device, ID3D11DeviceContext* context)
 void PerfMonitor_Finalize()
 {
 	timeEndPeriod(1); // restore timer resolution
+	for (int i = 0; i < GPU_QUERY_FRAMES; i++) {
+		ReleaseQuery(g_GpuQueries[i].disjoint);
+		ReleaseQuery(g_GpuQueries[i].start);
+		ReleaseQuery(g_GpuQueries[i].end);
+	}
+	g_GpuEnabled = false;
 }
 
 void PerfMonitor_BeginFrame()
@@ -90,6 +190,7 @@ void PerfMonitor_BeginFrame()
 	LARGE_INTEGER now; 
 	QueryPerformanceCounter(&now);
 	g_CpuStart = now.QuadPart;
+	GpuBegin();
 
 	//First frame. currently no previous frame to compare to. Just store the time and return
 	if (g_FirstFrame)
@@ -123,6 +224,14 @@ void PerfMonitor_BeginFrame()
 		double avg_ms = g_Sum / g_Count;   // average the TIMES...
 		g_Stats.frame_ms = avg_ms;
 		g_Stats.fps_avg = 1000.0 / avg_ms; // ...THEN convert to FPS
+		
+		if (g_GpuSamples > 0) 
+		{
+			g_Stats.gpu_ms = g_GpuSumMs / g_GpuSamples;
+			g_GpuSumMs = 0.0;
+			g_GpuSamples = 0;
+		}
+		g_Stats.gpu_load_pct = (g_Stats.frame_ms > 0.0) ? g_Stats.gpu_ms / g_Stats.frame_ms * 100.0 : 0.0;
 
 		//1% low FPS calculation. Sort the array and take the average of the lowest 1% of frames
 		double sorted[FRAME_HISTORY];
@@ -173,6 +282,8 @@ void PerfMonitor_EndCpuWork()
 		/ (double)g_Frequency.QuadPart;
 	g_CpuSumMs += cpu_ms; 
 	g_CpuSample++; 
+
+	GpuEnd();
 }
 
 const PerfStats& PerfMonitor_GetStats()

@@ -30,6 +30,8 @@ bool Application_Initialize(HWND hWnd)
 	Texture_Initialize();
 
 	Sprite_Initialize();
+
+	return true; 
 }
 void Application_Finalize()
 {

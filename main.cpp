@@ -160,6 +160,7 @@ int APIENTRY WinMain(_In_ HINSTANCE hInstance, _In_opt_ HINSTANCE /*hPrevInstanc
 				ss << "\n1% Low: " << stats.fps_1pct_low
 					<< " Worst: " << stats.frame_ms_max << " ms";
 				ss << "\nCPU: " << stats.cpu_ms << "ms " << " Usage: " << stats.cpu_usage_pct << "% (core " << stats.cpu_core_pct << "%)";
+				ss << "\nGPU: " << stats.gpu_ms << " ms  Load: " << stats.gpu_load_pct << "%";
 				debug_text.SetText(ss.str().c_str());
 				debug_text.Draw();
 #endif

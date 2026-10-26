@@ -16,6 +16,9 @@ struct PerfStats {
     double cpu_ms; //time spent in Update + Draw (before Present) 
     double cpu_usage_pct; // % of the whole machine 
     double cpu_core_pct; //% of one core 
+
+    double gpu_ms; //GPU time spent on the frame 
+    double gpu_load_pct; //gpu_ms/frame_ms 
 };
 
 

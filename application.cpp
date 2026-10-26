@@ -1,10 +1,7 @@
 #include <Windows.h>
 #include "application.h"
 #include "direct3d.h"
-#include "shader.h"
 #include "shader3D.h"
-#include "texture.h"
-#include "sprite.h"
 #include "config.h"
 #include "cube.h"
 #include "grid.h"
@@ -21,28 +18,17 @@ bool Application_Initialize(HWND hWnd)
 {
 	//Initializing Direct3D
 	if (!Direct3D_Initialize(hWnd)) return false;
-
-	Shader_Initialize(Direct3D_GetDevice(), Direct3D_GetContext()); //Shader Initialize (Reading Shader file) 
 	Shader3D_Initialize(); //Shader3D
 	Grid_Initialize();
 	Cube_Initialize();
-
-	Texture_Initialize();
-
-	Sprite_Initialize();
 
 	return true; 
 }
 void Application_Finalize()
 {
-	// テクスチャの解放
-	Texture_Finalize();
-	// 各システムの終了処理
-	Sprite_Finalize();
 	Grid_Finalize();
 	Cube_Finalize();
 	Direct3D_Finalize();
-	Shader_Finalize();
 	Shader3D_Finalize();
 }
 void Application_Update(float delta_time)
@@ -61,7 +47,6 @@ void Application_FixedUpdate()
 void Application_Draw()
 {
 	
-
 	Grid_Draw();
 	XMMATRIX scale = XMMatrixScaling(g_Scale, 1.0f, g_Scale);
 	XMMATRIX trans = XMMatrixTranslation(0.5f, 0.5f, -0.5f);
@@ -79,5 +64,4 @@ void Application_Draw()
 	XMMATRIX rotHandLarge = XMMatrixRotationY(g_Angle*6.0f);
 	Cube_Draw(scaleHandLarge*transHandLarge*rotHandLarge);
 
-	
 }

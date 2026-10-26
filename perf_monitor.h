@@ -1,7 +1,36 @@
+/*-----------------------------------------------------------------
+   HEADER COMMENT
+   
+   Performance Monitor [perf_monitor.h]
+   FPS / 1% low / CPU time & usage / GPU time & load, plus a frame limiter.
+   Requirements: Windows, Direct3D 11. No other dependencies.
+
+   INSTALL
+   1. Add perf_monitor.h and perf_monitor.cpp to the project.
+   2. After the D3D device is created:
+          PerfMonitor_Initialize(device, context);
+          PerfMonitor_SetVSyncCallback(YourSetVSyncFunction);  // optional
+   3. In the game loop:
+          PerfMonitor_BeginFrame();        // first line of the frame
+          ... update / draw ...
+          PerfMonitor_EndCpuWork();        // right before Present()
+          Present();
+          PerfMonitor_WaitForNextFrame();  // right after Present()
+   4. In the window procedure, inside WM_KEYDOWN:
+          PerfMonitor_HandleKey((int)wParam);
+   5. Draw PerfMonitor_GetText() with any text renderer
+      (check PerfMonitor_IsVisible() first).
+   6. Before the D3D device is released:
+          PerfMonitor_Finalize();
+
+   KEYS   F1 = cycle frame cap (off / 60 / 30)    F2 = show / hide
+                                                 Author: Carina Chao
+                                                    Date: 2026/10/26
+ -------------------------------------------------------------------*/
 #ifndef PERF_MONITOR_H
 #define PERF_MONITOR_H
 
-#include <d3d11.h>
+#include <string>
 
 struct ID3D11Device;         // forward declarations: "these types exist,
 struct ID3D11DeviceContext;
@@ -21,6 +50,10 @@ struct PerfStats {
     double gpu_load_pct; //gpu_ms/frame_ms 
 };
 
+void PerfMonitor_SetVisible(bool visible);
+bool PerfMonitor_IsVisible();
+void PerfMonitor_HandleKey(int key);
+void PerfMonitor_SetVSyncCallback(void (*set_vsync)(bool));
 
 void PerfMonitor_Initialize(ID3D11Device* device, ID3D11DeviceContext* context);
 void PerfMonitor_Finalize();
@@ -32,4 +65,5 @@ void PerfMonitor_SetTargetFPS(int fps); // Set the target FPS for the performanc
 int PerfMonitor_GetTargetFPS(); // Get the target FPS for the performance monitor
 void PerfMonitor_WaitForNextFrame(); // Wait for the next frame to maintain the target FPS
 
+std::string PerfMonitor_GetText();
 #endif // PERF_MONITOR_H

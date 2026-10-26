@@ -3,6 +3,7 @@
 #include <d3d11.h>
 #include <algorithm>
 #include <timeapi.h>
+#include <cstdio>
 #pragma comment (lib, "winmm.lib")  // for timeBeginPeriod
 
 // --- D3D (used later for GPU timing) ---
@@ -147,6 +148,45 @@ static void GpuEnd()
 	//move to next slot. Read its result before it gets reused 
 	g_GpuWriteIndex = (g_GpuWriteIndex + 1) % GPU_QUERY_FRAMES;
 	GpuCollect(g_GpuQueries[g_GpuWriteIndex]);
+}
+
+//---- Display/Input ----
+static bool g_Visible = true; 
+static void (*g_SetVSync)(bool) = nullptr; //engine's vsync function, if provided 
+
+void PerfMonitor_SetVisible(bool visible)
+{
+	g_Visible = visible; 
+}
+
+bool PerfMonitor_IsVisible()
+{
+	return g_Visible;
+}
+
+void PerfMonitor_HandleKey(int key)
+{
+	if (key == VK_F1) {
+		// Cycle: off -> 60 -> 30 -> off
+		int target;
+		if (g_TargetFPS == 0)       target = 60;
+		else if (g_TargetFPS == 60) target = 30;
+		else                        target = 0;
+
+		PerfMonitor_SetTargetFPS(target);
+
+		if (g_SetVSync) {
+			g_SetVSync(target == 0);   // vsync only when uncapped
+		}
+	}
+	else if (key == VK_F2) {
+		g_Visible = !g_Visible;
+	}
+}
+
+void PerfMonitor_SetVSyncCallback(void(*set_vsync)(bool))
+{
+	g_SetVSync = set_vsync;
 }
 
 void PerfMonitor_Initialize(ID3D11Device* device, ID3D11DeviceContext* context)
@@ -353,4 +393,34 @@ void PerfMonitor_WaitForNextFrame()
 		}
 		//else will loop again
 	}
+}
+
+std::string PerfMonitor_GetText()
+{
+	const PerfStats& s = g_Stats;
+
+	//Cap Lable: off when unlimited otherwise the number 
+	char cap[16];
+
+	if (g_TargetFPS == 0)
+	{
+		snprintf(cap, sizeof(cap), "off");
+	}
+	else
+	{
+		snprintf(cap, sizeof(cap), "%d", g_TargetFPS);
+	}
+
+	char buf[512];
+	snprintf(buf, sizeof(buf),
+		"FPS: %.2f (%.2f ms)  Cap: %s\n"
+		"1%% Low: %.2f  Worst: %.2f ms\n"
+		"CPU: %.1f ms  Usage: %.2f%% (core %.2f%%)\n"
+		"GPU: %.2f ms  Load: %.2f%%",
+		s.fps_avg, s.frame_ms, cap,
+		s.fps_1pct_low, s.frame_ms_max,
+		s.cpu_ms, s.cpu_usage_pct, s.cpu_core_pct,
+		s.gpu_ms, s.gpu_load_pct);
+
+	return buf;
 }

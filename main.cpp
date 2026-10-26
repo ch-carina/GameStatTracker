@@ -96,11 +96,9 @@ int APIENTRY WinMain(_In_ HINSTANCE hInstance, _In_opt_ HINSTANCE /*hPrevInstanc
 		LimitThreadAffinityToCurrentProc(); // 実行スレッドを固定してタイマーの誤差を防ぐ
 		SystemTimer_Start();
 		PerfMonitor_Initialize(Direct3D_GetDevice(), Direct3D_GetContext());
+		PerfMonitor_SetVSyncCallback(Direct3D_SetVSync);
 		// FPS表示 からの追加: 計測用変数
 		double elapsed_time = 0.0; // 1フレームの経過時間（秒）
-		double time_accumulator = 0.0; // 経過時間の累積値
-		int frame_counter = 0; // フレーム数の累積カウント
-		double fps = 0.0; // 算出されたFPS値
 
 		double fixed_time_accumulator = 0.0;
 		constexpr double FIXED_DELTA_TIME = 1.0 / 60.0; // 60 FPS
@@ -123,16 +121,7 @@ int APIENTRY WinMain(_In_ HINSTANCE hInstance, _In_opt_ HINSTANCE /*hPrevInstanc
 					elapsed_time = 0.1f;
 				}
 
-				time_accumulator += elapsed_time;
-				frame_counter++;
-
 				Application_Update((float)elapsed_time);
-				// 1.0秒経過したら、その間のフレーム数からFPSを確定して累積をリセット
-				if (time_accumulator >= 1.0) {
-					fps = frame_counter / time_accumulator;
-					frame_counter = 0;
-					time_accumulator = 0.0;
-				}
 
 				fixed_time_accumulator += elapsed_time;
 				int update_count = 0;
@@ -149,20 +138,10 @@ int APIENTRY WinMain(_In_ HINSTANCE hInstance, _In_opt_ HINSTANCE /*hPrevInstanc
 				//ゲームの処理
 #ifdef _DEBUG
 				debug_text.Clear();
-				// FPS表示 からの追加: 計測されたFPSとフレーム経過時間(ms)をstd::stringstreamで整形
-				std::stringstream ss;
-				const PerfStats& stats = PerfMonitor_GetStats();
-				int cap = PerfMonitor_GetTargetFPS();
-				ss << std::fixed << std::setprecision(1)
-					<< "FPS: " << stats.fps_avg
-					<< "  (" << stats.frame_ms << " ms)";
-				ss << "\nCap: " << (cap == 0 ? "VSync" : std::to_string(cap));
-				ss << "\n1% Low: " << stats.fps_1pct_low
-					<< " Worst: " << stats.frame_ms_max << " ms";
-				ss << "\nCPU: " << stats.cpu_ms << "ms " << " Usage: " << stats.cpu_usage_pct << "% (core " << stats.cpu_core_pct << "%)";
-				ss << "\nGPU: " << stats.gpu_ms << " ms  Load: " << stats.gpu_load_pct << "%";
-				debug_text.SetText(ss.str().c_str());
-				debug_text.Draw();
+				if (PerfMonitor_IsVisible()) {
+					debug_text.SetText(PerfMonitor_GetText().c_str());
+					debug_text.Draw();
+				}
 #endif
 				PerfMonitor_EndCpuWork();
 				Direct3D_Present();
@@ -193,16 +172,7 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam) 
 		if (wParam == VK_ESCAPE) {
 			SendMessage(hWnd, WM_CLOSE, 0, 0);
 		}
-		if (wParam == VK_F1) {
-			// Cycle: VSync -> 60 -> 30 -> VSync
-			int target = PerfMonitor_GetTargetFPS();
-			if (target == 0)       target = 60;
-			else if (target == 60) target = 30;
-			else                   target = 0;
-
-			PerfMonitor_SetTargetFPS(target);
-			Direct3D_SetVSync(target == 0);   // vsync only when uncapped
-		}
+		PerfMonitor_HandleKey((int)wParam);
 		break;
 	default:
 		return DefWindowProc(hWnd, message, wParam, lParam);

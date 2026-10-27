@@ -588,7 +588,7 @@ static void WriteCsv()
 
 	//----Section 2: Percentiles----
 	fprintf(f, "Percentile,Frame ms,FPS\n");
-	const double percentiles[] = { 0.50, 0.90, 0.95, 0.99, 0.999 };
+	const double percentiles[] = { 0.50, 0.60, 0.70,0.80,0.90, 0.95, 0.99 };
 	for (double p : percentiles) 
 	{
 		double ms = Percentile(sorted, p);
